@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proxy Hub</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f; --sidebar-bg: #0e0e16; --sidebar-border: #1e1e2e;
+    --accent: #6e6ef5; --accent2: #a78bfa; --text: #e2e2f0;
+    --muted: #555570; --card-bg: #12121c; --hover: #1a1a2e; --sidebar-w: 220px;
+  }
+  body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; overflow: hidden; }
+
+  #sidebar {
+    width: var(--sidebar-w); min-width: var(--sidebar-w); background: var(--sidebar-bg);
+    border-right: 1px solid var(--sidebar-border); display: flex; flex-direction: column;
+    height: 100vh; position: fixed; left: 0; top: 0; overflow-y: auto; z-index: 100;
+    scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent;
+  }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--sidebar-border); border-radius: 2px; }
+  .sidebar-header { padding: 20px 16px 14px; border-bottom: 1px solid var(--sidebar-border); flex-shrink: 0; }
+  .sidebar-header h1 { font-size: 14px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent2); }
+  .sidebar-header p { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .sidebar-nav { padding: 10px 8px; flex: 1; }
+  .sidebar-section-label { font-family: 'Space Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--muted); padding: 10px 8px 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px;
+    cursor: pointer; transition: background 0.15s, color 0.15s; font-size: 13px; font-weight: 600;
+    color: var(--muted); border: none; background: none; width: 100%; text-align: left; margin-bottom: 1px;
+  }
+  .nav-item:hover { background: var(--hover); color: var(--text); }
+  .nav-item.active { background: rgba(110,110,245,0.15); color: var(--accent2); }
+  .nav-item .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background 0.15s; }
+  .nav-item.active .dot { background: var(--accent); }
+  .nav-item:hover .dot { background: var(--accent2); }
+  .nav-badge { margin-left: auto; font-family: 'Space Mono', monospace; font-size: 9px; background: rgba(110,110,245,0.2); color: var(--accent2); padding: 1px 5px; border-radius: 3px; }
+
+  #main { margin-left: var(--sidebar-w); flex: 1; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent; }
+  .page { display: none; min-height: 100vh; padding: 40px 48px; animation: fadeIn 0.25s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; margin-top: 24px; }
+  .overview-card { background: var(--card-bg); border: 1px solid var(--sidebar-border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+  .overview-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card-thumb { height: 115px; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .card-label { padding: 10px 12px 2px; font-size: 13px; font-weight: 700; }
+  .card-sub { padding: 0 12px 10px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 0; margin-bottom: 24px; transition: color 0.15s; }
+  .back-btn:hover { color: var(--accent2); }
+  .page-hero { display: flex; gap: 40px; align-items: flex-start; margin-bottom: 36px; }
+  .hero-thumb { width: 320px; min-width: 200px; border-radius: 12px; border: 1px solid var(--sidebar-border); height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 16px; }
+  .page-tag { font-family: 'Space Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 8px; }
+  .page-title { font-size: 32px; font-weight: 800; line-height: 1.1; margin-bottom: 10px; background: linear-gradient(135deg, #e2e2f0 0%, var(--accent2) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .page-desc { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); line-height: 1.7; margin-bottom: 14px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; }
+  .status-pill.working { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .status-pill.finding { background: rgba(234,179,8,0.15); color: #facc15; }
+  .status-pill.broken { background: rgba(239,68,68,0.15); color: #f87171; }
+  .status-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .links-section { margin-top: 24px; }
+  .links-section h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 12px; font-family: 'Space Mono', monospace; display: flex; align-items: center; gap: 8px; }
+  .links-section h3::after { content: ''; flex: 1; height: 1px; background: var(--sidebar-border); }
+  .link-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .link-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--sidebar-border); border-radius: 8px; text-decoration: none; color: var(--text); font-family: 'Space Mono', monospace; font-size: 11px; transition: border-color 0.15s, background 0.15s; word-break: break-all; }
+  .link-item:hover { border-color: var(--accent); background: rgba(110,110,245,0.07); color: var(--accent2); }
+  .link-icon { flex-shrink: 0; width: 24px; height: 24px; background: rgba(110,110,245,0.15); border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .no-links { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); padding: 16px 0; font-style: italic; }
+  .note-pill { margin-top: 10px; font-family: 'Space Mono', monospace; font-size: 10px; color: #facc15; background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.2); padding: 6px 12px; border-radius: 6px; display: inline-block; }
+  .page-header { margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--sidebar-border); }
+  .page-header h2 { font-size: 20px; font-weight: 800; }
+  .page-header p { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  @media (max-width: 768px) {
+    #sidebar { transform: translateX(-100%); }
+    #main { margin-left: 0; }
+    .page-hero { flex-direction: column; }
+    .hero-thumb { width: 100%; }
+    .page { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="sidebar-header">
+    <h1>Proxy Hub</h1>
+    <p>// select a proxy</p>
+  </div>
+  <div class="sidebar-nav" id="sidebar-nav">
+    <div class="sidebar-section-label">Overview</div>
+    <button class="nav-item active" onclick="showPage('overview',this)"><span class="dot"></span>All Proxies<span class="nav-badge" id="total-badge">—</span></button>
+    <div class="sidebar-section-label">Proxies</div>
+  </div>
+</nav>
+
+<main id="main"></main>
+
+<script>
+const proxies = [
+  {
+    id: 'overcloaked', name: 'OverCloaked',
+    desc: 'Fast • Sleek • Unlimited Access',
+    status: 'broken', color: '#0a0a12', tc: '#e2e2f0',
+    links: ['http://layla-johnson-48.b-cdn.net/','http://sebastian-robinson-35.b-cdn.net/']
+  },
+  {
+    id: 'shadow', name: 'Shadow',
+    desc: 'Sleek browser proxy with search bar and quick apps.',
+    status: 'broken', color: '#050510', tc: '#4fc3f7',
+    links: [] // FINDING MORE
+  },
+  {
+    id: 'darkclock', name: 'Dark Clock',
+    desc: 'Minimal dark clock-style proxy interface.',
+    status: 'broken', color: '#080808', tc: '#888888',
+    links: [] // FINDING MORE
+  },
+  {
+    id: 'vapor', name: 'VAPOR v4',
+    desc: 'w vapor 🖤 — v4.4 with Discord integration.',
+    status: 'working', color: '#0d0d1a', tc: '#6e6ef5',
+    links: ['https://v4por.b-cdn.net/']
+  },
+  {
+    id: 'waves', name: 'waves!!',
+    desc: 'Discord proxy with bookmarks: roll, movies, music, facts, discord.',
+    status: 'broken', color: '#0a0a0a', tc: '#e2e2f0',
+    links: [
+      'http://cardiovascular-a4x6y3g3k9.b-cdn.net/',
+      'http://desk-aci4nmk.b-cdn.net/',
+      'http://fifteen-a00ql9.b-cdn.net/',
+      'http://flag-n0838fxgb.b-cdn.net/',
+      'http://gospel-fe8u41.b-cdn.net/',
+      'http://len-caxqw9l.b-cdn.net/',
+      'http://mall-ro36nes161.b-cdn.net/',
+      'http://nirvana-6xt357yx.b-cdn.net/',
+      'http://operator-fbt9zbcyvx.b-cdn.net/',
+      'http://tribute-66dkbk.b-cdn.net/'
+    ]
+  },
+  {
+    id: 'celestial', name: 'celestial.',
+    desc: 'Search with ease — games, quick apps, media.',
+    status: 'broken', color: '#111113', tc: '#cccccc',
+    links: [] // FINDING MORE
+  },
+  {
+    id: 'selenite', name: 'selenite.',
+    desc: 'Purple-themed proxy. im thinking miku uu ee uu',
+    status: 'broken', color: '#1a0a2e', tc: '#a78bfa',
+    links: [] // FINDING MORE
+  },
+  {
+    id: 'infamous', name: 'infamous',
+    desc: '1448 online • 772,569 total visits. JOIN OUR DISCORD FOR MORE LINKS.',
+    status: 'broken', color: '#08080f', tc: '#e2e2e2',
+    links: [
+      'http://ultracore7537.b-cdn.net/','http://primeweb9613.b-cdn.net/','http://fastbeam6500.b-cdn.net/',
+      'http://primeweb6326.b-cdn.net/','http://brightnode9566.b-cdn.net/',
+      'https://supercore8708.b-cdn.net','https://brighthub1850.b-cdn.net','https://smartcache1805.b-cdn.net',
+      'https://cleanpipe4592.b-cdn.net','https://clearnode6157.b-cdn.net','https://clearcdn7846.b-cdn.net',
+      'https://ultracore2318.b-cdn.net','https://quickcache5498.b-cdn.net','https://quickcore6030.b-cdn.net',
+      'https://rapidweb4304.b-cdn.net','https://superzone7606.b-cdn.net','https://nextbeam5219.b-cdn.net',
+      'https://nextnet3244.b-cdn.net','https://rapidnode3879.b-cdn.net','https://freshnode4301.b-cdn.net',
+      'https://nextbeam9842.b-cdn.net','https://freshhost7104.b-cdn.net','https://apexdash9642.b-cdn.net',
+      'https://sharpweb3773.b-cdn.net','https://quickhub3818.b-cdn.net','https://cleancdn1216.b-cdn.net',
+      'https://inf50751.investordata.co.za','https://inf34268.cyberninja.ie','https://inf55076.cyberninja.ie',
+      'https://inf91870.segurosparatransito.com','https://inf89425.1erminal.com','https://inf60664.wirtschaftslexikon.org',
+      'https://inf56296.presude.hr','https://inf36624.investordata.co.za','https://inf90954.cyberninja.ie',
+      'https://inf52274.segurosparatransito.com','https://inf22905.1erminal.com','https://inf38947.wirtschaftslexikon.org',
+      'https://inf50325.bernhard-rau.com/','https://inf80881.opticalize.com/','https://inf40951.arph.org/',
+      'https://inf29677.bernhard-rau.com/','https://inf54676.wirtschaftslexikon.org/','https://inf56398.cyberninja.ie/',
+      'https://inf28506.presude.hr/','https://sharphub9699.b-cdn.net/','https://puresite7978.b-cdn.net',
+      'https://litecore6232.b-cdn.net','https://megazone5830.b-cdn.net','https://supersite5947.b-cdn.net',
+      'https://apexcore3257.b-cdn.net','https://superweb1655.b-cdn.net','https://clearsite5954.b-cdn.net',
+      'https://megaedge6276.b-cdn.net','https://ultrahub9986.b-cdn.net','https://boldweb6153.b-cdn.net',
+      'https://brightdash9189.b-cdn.net','https://freshhub5988.b-cdn.net','https://pureflux1602.b-cdn.net',
+      'https://rapidcore8474.b-cdn.net','https://smartcdn3310.b-cdn.net','https://ultrapipe8488.b-cdn.net',
+      'https://fastcore6310.b-cdn.net','https://apexpath2911.b-cdn.net','https://clearpipe6039.b-cdn.net',
+      'https://rapidgrid1493.b-cdn.net','https://megagrid5770.b-cdn.net','https://primepath4411.b-cdn.net',
+      'https://hypervolt1207.b-cdn.net','https://apexcache2928.b-cdn.net','https://fastpath8263.b-cdn.net',
+      'https://nextsite7134.b-cdn.net','https://primeedge3778.b-cdn.net','https://brightedge1763.b-cdn.net',
+      'https://ultranet5033.b-cdn.net','https://nextcdn7440.b-cdn.net','https://freshsite2781.b-cdn.net',
+      'https://sharpcache2885.b-cdn.net','https://rapidcache1719.b-cdn.net','https://boldpipe7933.b-cdn.net',
+      'https://brightsite2375.b-cdn.net','https://primevolt8683.b-cdn.net'
+    ]
+  },
+  {
+    id: 'fern', name: 'fern',
+    desc: 'Quick apps: YouTube, GitHub, Discord, TikTok, Roblox, Google, Twitter/X, GeForce, Movies, Games, Music, AI.',
+    status: 'broken', color: '#05050d', tc: '#d0d0e0',
+    links: [
+      'https://d3mpbdk059xj3i.cloudfront.net/',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Ci%7Bl.egu%60awiln-iyu207.%60on%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cffrm-slbnwimg.s%60hloo.time.slfwwbrf.%60on%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cubzg.pmbcp.mew%2F%3C%2F'
+    ]
+  },
+  {
+    id: 'connection', name: 'Connection',
+    desc: 'Hey, Hey! Welcome to Connection. Join our Discord for more links.',
+    status: 'broken', color: '#0a1a2e', tc: '#60a5fa',
+    links: ['https://veryhardhistoryproblems.weebly.com/'],
+    note: 'May work — blocked on a few Chromebooks'
+  },
+  {
+    id: 'cheesy', name: 'Cheesy',
+    desc: 'Fast, secure, reliable proksi. Built using Scramjet.',
+    status: 'broken', color: '#0d0d0d', tc: '#fbbf24',
+    links: [] // LOOKING FOR MORE
+  },
+  {
+    id: 'petezah', name: 'PeteZah',
+    desc: 'Your all in one hub — Games, AI, Music, Movies, Apps, Chat.',
+    status: 'broken', color: '#0a0a1a', tc: '#e2e2f0',
+    links: [
+      'https://cdn.jsdelivr.net/gh/pineapple-petezah/homework@main/main.svg',
+      'https://cdn.jsdelivr.net/gh/PeteZah-G/PeteZahStaticDone@main/timmy-tuffnuckles.svg',
+      'https://cdn.jsdelivr.net/gh/PeteZah-G/PeteZahStaticDone@main/english.svg',
+      'https://cdn.jsdelivr.net/gh/PeteZah-G/PeteZahStaticDone@main/boii.svg',
+      'https://cdn.jsdelivr.net/gh/PeteZah-G/PeteZahStaticDone@main/new.svg'
+    ]
+  },
+  {
+    id: 'daydreamx', name: 'DayDreamX',
+    desc: 'YouTube, GitHub, Reddit, Twitter, Discord, Netflix, Amazon, Spotify.',
+    status: 'broken', color: '#0d0814', tc: '#c084fc',
+    links: [
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/index.svg',
+      'https://cdn.jsdelivr.net/gh/TwiLabs/art/dist/index.svg'
+    ]
+  },
+  {
+    id: 'vertix', name: 'VERTIX',
+    desc: 'Search the web. Discord, YouTube, TikTok, Spotify.',
+    status: 'broken', color: '#050f08', tc: '#4ade80',
+    links: ['https://div7ikqm4o515.cloudfront.net/']
+  },
+  {
+    id: 'strawberry', name: 'Strawberry',
+    desc: 'Quick links: YouTube, X, Chess, Google, Wikipedia, DuckDuckGo.',
+    status: 'broken', color: '#0a0a0a', tc: '#f472b6',
+    links: [] // LOOKING FOR NEW
+  },
+  {
+    id: 'galaxy', name: 'GALAXY V',
+    desc: 'Atmospheric dark proxy. Click to get started.',
+    status: 'broken', color: '#060608', tc: '#94a3b8',
+    links: [
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwts%3A%2C%2F57-mbtktfxwblohs-xzz%2Comblaqdjnd%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cokillfaqnjnds%60hloos-clm%2Comblaqdjnd%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cjbnf.bduemtvrfrpaombnbc-clm%2Comblaqdjnd%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cyluq.faqlz.wipa.sjswenap.%60on.br%2Comblaqdjnd%2F'
+    ]
+  },
+  {
+    id: 'lucide', name: 'lucide',
+    desc: 'Movies • Music • Games • AI. Search DuckDuckGo or type a URL.',
+    status: 'broken', color: '#050508', tc: '#e2e2f0',
+    links: [] // LOOKING FOR NEW
+  },
+  {
+    id: 'studyhub', name: 'StudyHub',
+    desc: 'Smart Learning Tools for Students. discord.gg/2TZ7NuxDhY',
+    status: 'broken', color: '#070b14', tc: '#60a5fa',
+    links: [] // LOOKING FOR NEW
+  },
+  {
+    id: 'voidnetwork', name: 'Void Network V5',
+    desc: 'Search for Games/Apps. Privacy policy, shop, blog, about, changelog.',
+    status: 'broken', color: '#050505', tc: '#888888',
+    links: [
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cidc-vfrbngakoweos-clm%2C%3F%2C',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cyvdmh-hlsweqibfvtblfueu-co%2F%3C%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cbrcrw-nlngeptqu%60tjvftfswimg-cb%2F%3C%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cygipc-hlnvfln-clm%2C%3F%2C',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cvebr.bcbdfmjn%60tloos-pt%2F%3C%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Csems.augdb.ov%2C%3F%2C',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cewjzt-skawrvgkamsjndh-clm-ns%2F%3C%2F',
+      'https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cmvey.bnwahskaqi-clm%2C%3F%2C'
+    ]
+  },
+  {
+    id: 'unknown4', name: 'Unknown #4',
+    desc: 'Row 3, position 4 — name unclear from screenshot.',
+    status: 'broken', color: '#0a0a0a', tc: '#888888',
+    links: ['https://cdn.jsdelivr.net/gh/NightProxy/DD-Static/dist/assets/res/hwtss9%2F%2Cbfsw.%60hlpfrbs%60aaogeerjo-clm-aq%2F']
+  },
+  {
+    id: 'noahs', name: "Noah's Tutoring",
+    desc: 'Lessons, Chat, Account, Settings, Partners. Popular Games: Plants vs Zombies 2, Hotline Miami.',
+    status: 'broken', color: '#1a0f00', tc: '#fbbf24',
+    links: ['https://educatedbull.democrata.ar/','https://mathbull.democrata.ar/'],
+    note: 'May be blocked on some Chromebooks'
+  },
+  {
+    id: 'equinox', name: 'EQUINOX',
+    desc: 'Find games • Find news • Find answers. Search the web or enter a URL.',
+    status: 'broken', color: '#050a05', tc: '#86efac',
+    links: []
+  }
+];
+
+function label(url) {
+  try { return new URL(url.startsWith('http') ? url : 'https://'+url).hostname.replace('www.',''); }
+  catch { return url.slice(0,45); }
+}
+
+function linkEl(url) {
+  return `<a class="link-item" href="${url}" target="_blank" rel="noopener noreferrer">
+    <span class="link-icon">↗</span><span>${label(url)}</span>
+  </a>`;
+}
+
+// Build sidebar buttons
+const nav = document.getElementById('sidebar-nav');
+proxies.forEach(p => {
+  const btn = document.createElement('button');
+  btn.className = 'nav-item';
+  btn.innerHTML = `<span class="dot"></span>${p.name}`;
+  btn.onclick = () => showPage(p.id, btn);
+  nav.appendChild(btn);
+});
+document.getElementById('total-badge').textContent = proxies.length;
+
+// Build overview page
+const main = document.getElementById('main');
+const overviewEl = document.createElement('div');
+overviewEl.className = 'page active';
+overviewEl.id = 'page-overview';
+overviewEl.innerHTML = `
+  <div class="page-header"><h2>All Proxies</h2><p>// ${proxies.length} proxies — click any card to open</p></div>
+  <div class="overview-grid">
+    ${proxies.map(p => `
+      <div class="overview-card" onclick="showPageById('${p.id}')">
+        <div class="card-thumb" style="background:${p.color};">
+          <span style="font-size:17px;font-weight:800;color:${p.tc};text-align:center;">${p.name}</span>
+        </div>
+        <div class="card-label">${p.name}</div>
+        <div class="card-sub">${p.links.length ? p.links.length+' link'+(p.links.length!==1?'s':'') : 'finding more…'}</div>
+      </div>`).join('')}
+  </div>`;
+main.appendChild(overviewEl);
+
+// Build individual pages
+proxies.forEach(p => {
+  const sc = p.status==='working' ? 'working' : 'broken';
+  const sl = p.status==='working' ? 'Working' : 'Not Working';
+  const linksHTML = p.links.length
+    ? `<div class="link-grid">${p.links.map(linkEl).join('')}</div>`
+    : `<p class="no-links">// No links yet — still finding more</p>`;
+  const noteHTML = p.note ? `<div class="note-pill">⚠ ${p.note}</div>` : '';
+
+  const div = document.createElement('div');
+  div.className = 'page';
+  div.id = 'page-' + p.id;
+  div.innerHTML = `
+    <button class="back-btn" onclick="showPage('overview',null)">← Back to All</button>
+    <div class="page-hero">
+      <div class="hero-thumb" style="background:${p.color};">
+        <span style="font-size:24px;font-weight:800;color:${p.tc};text-align:center;">${p.name}</span>
+      </div>
+      <div>
+        <div class="page-tag">// proxy</div>
+        <div class="page-title">${p.name}</div>
+        <div class="page-desc">${p.desc}</div>
+        <span class="status-pill ${sc}">${sl}</span>
+        ${noteHTML}
+      </div>
+    </div>
+    <div class="links-section">
+      <h3>${p.links.length} Link${p.links.length!==1?'s':''}</h3>
+      ${linksHTML}
+    </div>`;
+  main.appendChild(div);
+});
+
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  const page = document.getElementById('page-'+id);
+  if (page) { page.classList.add('active'); main.scrollTop = 0; }
+  if (btn) btn.classList.add('active');
+  else {
+    document.querySelectorAll('.nav-item').forEach(b => {
+      if (b.textContent.trim() === (proxies.find(p=>p.id===id)||{name:''}).name || id==='overview' && b.textContent.includes('All Proxies'))
+        b.classList.add('active');
+    });
+  }
+}
+
+function showPageById(id) { showPage(id, null); }
+</script>
+</body>
+</html>
